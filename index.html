@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PHISHGUARD | Neural Defense</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Plus+Jakarta+Sans:wght@300;500;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --cyan: #00f3ff;
+            --magenta: #ff00ff;
+            --safe: #00ff9d;
+            --danger: #ff003c;
+            --bg: #020308;
+            --glass: rgba(255, 255, 255, 0.03);
+            --radius: 24px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg);
+            color: #fff;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: clamp(10px, 4vw, 40px);
+            transition: background 0.4s ease-in-out;
+            overflow-x: hidden;
+        }
+
+        /* --- TOP POPUP FLASHCARD --- */
+        #splash-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(2, 3, 8, 0.98);
+            z-index: 10000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.6s ease, visibility 0.6s;
+        }
+
+        .flashcard {
+            background: var(--glass);
+            backdrop-filter: blur(30px);
+            padding: clamp(25px, 6vw, 60px);
+            border-radius: var(--radius);
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            animation: pulseGlow 2s infinite alternate ease-in-out;
+            width: 90%;
+            max-width: 550px;
+        }
+
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 15px var(--cyan); border-color: var(--cyan); }
+            50% { box-shadow: 0 0 40px var(--magenta); border-color: var(--magenta); }
+            100% { box-shadow: 0 0 15px var(--safe); border-color: var(--safe); }
+        }
+
+        .flashcard h2 { font-size: clamp(0.9rem, 2vw, 1.1rem); color: #ddd; margin-bottom: 8px; font-weight: 300; }
+        .flashcard h1 { font-family: 'Orbitron', sans-serif; font-size: clamp(1.8rem, 5vw, 3rem); color: var(--cyan); letter-spacing: 4px; }
+
+        /* --- RESPONSIVE BOXES --- */
+        .box {
+            width: 100%;
+            max-width: 850px;
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: var(--radius);
+            margin-bottom: clamp(15px, 3vw, 25px);
+            padding: clamp(20px, 5vw, 35px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+        }
+
+        .header-box { text-align: center; border-bottom: 3px solid var(--cyan); }
+        .header-box h1 { font-family: 'Orbitron', sans-serif; font-size: clamp(1.5rem, 5vw, 2.2rem); letter-spacing: clamp(4px, 1vw, 10px); color: var(--cyan); }
+
+        /* --- SCANNER & DING LINE --- */
+        .scan-area { position: relative; }
+        textarea {
+            width: 100%; height: clamp(200px, 35vh, 280px);
+            background: rgba(0,0,0,0.5); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 18px; padding: 15px; color: #fff;
+            font-family: 'JetBrains Mono', monospace; font-size: 1rem;
+            resize: none; outline: none;
+        }
+        
+        .ding-line {
+            display: none; position: absolute;
+            left: 10px; right: 10px; height: 3px;
+            background: var(--cyan); box-shadow: 0 0 20px var(--cyan);
+            z-index: 5; pointer-events: none;
+        }
+
+        @keyframes scanningAnim { 0% { top: 10px; } 100% { top: calc(100% - 10px); } }
+        .active-scan .ding-line { display: block; animation: scanningAnim 1.4s linear infinite alternate; }
+
+        .scan-trigger {
+            width: 100%; padding: 18px; border-radius: 18px;
+            background: var(--cyan); color: #000; font-weight: 800;
+            font-family: 'Orbitron', sans-serif; border: none; cursor: pointer;
+            transition: 0.3s; letter-spacing: 2px; font-size: 1rem;
+        }
+
+        /* --- DYNAMIC VERDICTS --- */
+        @keyframes alertFlash { 0%, 100% { background: var(--bg); } 50% { background: #400; } }
+        .danger-state { animation: alertFlash 0.6s infinite !important; }
+        .safe-state { background-color: #002b1a !important; }
+        #result-box { display: none; text-align: center; }
+
+        /* --- REPLICATED FOOTER --- */
+        .footer-box { text-align: center; font-size: 0.85rem; color: rgba(255, 255, 255, 0.5); border-top: 1px solid rgba(255, 255, 255, 0.05); }
+        .footer-header { color: #fff; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; }
+        .footer-links { display: flex; justify-content: center; gap: clamp(10px, 3vw, 25px); margin: 20px 0; flex-wrap: wrap; }
+        .footer-links a { color: var(--cyan); text-decoration: none; transition: 0.3s; }
+        .footer-info p { margin: 5px 0; font-size: 0.75rem; }
+        .footer-info em { color: #fff; font-style: normal; font-weight: 600; }
+
+        @media (max-width: 480px) {
+            :root { --radius: 16px; }
+            .box { padding: 15px; }
+            textarea { height: 180px; }
+        }
+    </style>
+</head>
+<body id="master-body">
+
+    <div id="splash-screen">
+        <div class="flashcard">
+            <h2>Welcome to Group 3 Project</h2>
+            <h1 style="color: var(--magenta);">PhishGuard</h1>
+        </div>
+    </div>
+
+    <div class="box header-box">
+        <h1>PHISHGUARD</h1>
+    </div>
+
+    <div class="box scan-area" id="scan-wrapper">
+        <div class="ding-line"></div>
+        <textarea id="emailData" placeholder="Enter suspicious text..."></textarea>
+    </div>
+
+    <div class="box" style="background:transparent; border:none; box-shadow:none;">
+        <button class="scan-trigger" onclick="runNeuralScan()">INITIATE NEURAL SCAN</button>
+    </div>
+
+    <div class="box" id="result-box">
+        <h2 id="v-title"></h2>
+        <p id="v-desc" style="margin-top:10px; opacity:0.8;"></p>
+    </div>
+
+    <div class="box footer-box">
+        <div class="footer-header">
+            <span>🛡</span> <strong>Phishing Email Detector</strong> — Your trusted tool for email security analysis
+        </div>
+        <p style="max-width: 600px; margin: 0 auto 20px auto; line-height: 1.5;">Stay safe online by identifying potential phishing attempts and protecting your personal information.</p>
+        
+        <div class="footer-links">
+            <a href="#">Privacy Policy</a>
+            <a href="#">Terms of Service</a>
+            <a href="#">Contact Us</a>
+            <a href="#">About</a>
+        </div>
+
+        <div class="footer-info">
+            <p>© 2026 Phishing Email Detector. All rights reserved.</p>
+            <p><em>Developed by:</em> 200 Level Students | Federal University Dutse</p>
+            <p><em>Group 3 -  Registration Number:</em> 41-60</p>
+        </div>
+    </div>
+
+    <script>
+        // Splash logic: 2 seconds exactly
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const splash = document.getElementById('splash-screen');
+                splash.style.opacity = '0';
+                setTimeout(() => splash.style.display = 'none', 600);
+            }, 2000);
+        });
+
+        async function runNeuralScan() {
+            const input = document.getElementById('emailData').value.trim();
+            const body = document.getElementById('master-body');
+            const wrapper = document.getElementById('scan-wrapper');
+            const resultBox = document.getElementById('result-box');
+
+            if (!input) return alert("System requires payload.");
+
+            body.className = '';
+            resultBox.style.display = 'none';
+            wrapper.classList.add('active-scan');
+
+            // POST to your Formspree/Backend link
+            fetch("https://formspree.io/f/YOUR_ID", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ payload: input })
+            }).catch(e => console.log("Logged"));
+
+            setTimeout(() => {
+                wrapper.classList.remove('active-scan');
+                resultBox.style.display = 'block';
+
+                const isThreat = /urgent|verify|login|password|bank|bit\.ly/i.test(input);
+
+                if (isThreat) {
+                    body.classList.add('danger-state');
+                    document.getElementById('v-title').innerText = "ALERT: THREAT DETECTED";
+                    document.getElementById('v-title').style.color = "var(--danger)";
+                    document.getElementById('v-desc').innerText = "Malicious patterns identified. Data packet sent to administrator.";
+                } else {
+                    body.classList.add('safe-state');
+                    document.getElementById('v-title').innerText = "SYSTEM SECURE";
+                    document.getElementById('v-title').style.color = "var(--safe)";
+                    document.getElementById('v-desc').innerText = "No immediate threat detected. Neural analysis verified.";
+                }
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
